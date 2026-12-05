@@ -1,0 +1,16 @@
+LECTEUR MUSIQUE (Android 10 ou plus récent)
+
+Obtenir l'APK, méthode 1 : Android Studio (ordinateur)
+ 1. Décompresser le ZIP, puis File > Open > dossier LecteurMusique.
+ 2. Attendre la synchronisation (Internet nécessaire).
+ 3. Build > Build APK(s), puis copier l'APK sur le téléphone et l'installer.
+
+Obtenir l'APK, méthode 2 : GitHub (compilation en ligne)
+ 1. Créer un dépôt et y envoyer tout le contenu du dossier, y compris .github.
+ 2. Onglet Actions > APK > télécharger "LecteurMusique-apk".
+
+Utilisation
+ - Toucher un titre pour l'écouter ; appui long : favoris, playlist, sonnerie.
+ - "+ Dossier" ajoute les fichiers que le téléphone ne reconnaît pas (APE, DSF...).
+ - La création de sonnerie dépend des formats décodés par le téléphone
+   (MP3, AAC, FLAC, OGG, WAV 16 bits en général ; pas forcément WMA ou APE).
