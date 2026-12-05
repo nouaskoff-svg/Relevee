@@ -83,12 +83,12 @@ $("fichier").onchange=async e=>{const f=e.target.files[0];if(!f)return;let n=0,k
  save();render();$("err").textContent=n+" relevé(s) importé(s), "+k+" ignoré(s).";e.target.value=""};
 
 const TK="carnet-tarif"+SUF;let T={};try{T=JSON.parse(lit(TK)||lit("carnet-tarif"))||{}}catch(e){}
-const ar=n=>n.toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2})+" Ar";
+const ar=n=>Math.round(n).toLocaleString("fr-FR")+" Ar";
 let texte="";
 const rd=n=>Math.round(n*100)/100;
 function calc(c){const opt=(k,def)=>T[k]?lire(T[k]):def,prix=opt("prix",null),prix2=opt("prix2",null),seuil=opt("seuil",130),fixe=opt("fixe",0),taxe=opt("taxe",0);
  if([prix,prix2,seuil,fixe,taxe].includes(null))return null;
- const c1=rd(Math.min(c,seuil)),c2=rd(c-c1),e1=rd(c1*prix),e2=rd(c2*prix2),tx=rd((e1+e2+fixe)*taxe/100);return{c1,c2,e1,e2,tx,total:rd(e1+e2+fixe+tx)}}
+ const c1=rd(Math.min(c,seuil)),c2=rd(c-c1),e1=Math.round(c1*prix),e2=Math.round(c2*prix2),f=Math.round(fixe),tx=Math.round((e1+e2+f)*taxe/100);return{c1,c2,e1,e2,tx,total:e1+e2+f+tx}}
 const auj=()=>{const d=new Date();return[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")};
 function accueil(){
  const s=tri(L),dern=s[s.length-1],date=$("date").value,base=date?avant({date})||L.find(r=>r.date===date):null,suiv=s.find(r=>r.date>date);
