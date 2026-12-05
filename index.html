@@ -21,10 +21,18 @@ main>.row button{flex:1}#reglages,#accueil{display:grid;gap:16px;grid-template-c
 #nouveau{font-size:24px}#fa .msg,#fa .note{margin:0}#ok{padding:14px;font-size:16px}
 .prix{text-align:center;display:grid;gap:4px}.prix output{font-size:clamp(30px,11vw,46px);font-weight:800;color:var(--accent);overflow-wrap:anywhere}
 #verrou{min-height:100vh;display:grid;place-content:center;padding:24px;text-align:center}#verrou h1{margin-bottom:24px}#pin{font-size:32px;text-align:center;letter-spacing:12px}
+.top{position:relative;justify-content:flex-start!important}.top h1{flex:1;min-width:0}#burger{font-size:20px;padding:6px 12px}
+#deroulant{position:absolute;top:calc(100% + 6px);left:0;z-index:5;width:min(290px,100%);box-sizing:border-box;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px #0006;padding:6px}
+#deroulant>button{display:block;width:100%;text-align:left;background:transparent;color:var(--fg);border:0;border-bottom:1px solid var(--line);border-radius:0;padding:13px 10px}
+#deroulant p{margin:0;padding:8px 10px;font-size:13px;color:var(--muted)}#notation{padding:8px 10px}#notation p{padding:4px 0}
+#etoiles{display:flex;justify-content:space-between}#etoiles button{background:transparent;border:0;color:var(--accent);font-size:28px;padding:4px 8px}
 [hidden]{display:none!important}
 </style></head><body><div id="verrou" hidden><form id="fv" novalidate><h1>🔒 Carnet de Relevés</h1><label>Code à 4 chiffres<input id="pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></label><p class="msg" id="vmsg" role="status"></p></form></div>
 <main>
-<header class="top"><h1 id="titre">Carnet de Relevés</h1><button type="button" class="sec" id="menu">⚙ Réglages</button></header>
+<header class="top"><button type="button" class="sec" id="burger" aria-label="Menu" aria-expanded="false" aria-controls="deroulant">☰</button><h1 id="titre">Carnet de Relevés</h1><button type="button" class="sec" id="menu" hidden>← Retour</button>
+<nav id="deroulant" hidden><button type="button" id="mreg">⚙ Réglages</button><button type="button" id="mverrou">🔒 Verrouiller l'application</button><button type="button" id="mnote" aria-expanded="false">⭐ Noter l'application</button>
+<div id="notation" hidden><div id="etoiles"></div><p class="note" id="nmsg" role="status"></p><button type="button" id="envoi" hidden>Envoyer mon avis</button></div>
+<p>Éditeur : <b>Koffi Andreiev</b></p><p>Version 1.0</p></nav></header>
 <div class="row"><button type="button" id="c1" class="sec"></button><button type="button" id="c2" class="sec"></button></div>
 <div id="accueil"><section><form id="fa" novalidate>
 <label>Date du relevé<input type="date" id="date"></label>
@@ -116,8 +124,8 @@ $("fa").onsubmit=e=>{e.preventDefault();const date=$("date").value,index=lire($(
  if(old&&!$("ok").dataset.ok){L=avantL;$("ok").dataset.ok=1;$("ok").textContent="Remplacer le relevé de cette date ?";$("amsg").textContent="Un relevé existe déjà à cette date : "+nf(old.index)+".";return}
  L.push({date,index});if(!save()){L=avantL;$("amsg").textContent="Enregistrement impossible.";return}
  $("nouveau").value="";delete $("ok").dataset.ok;$("ok").textContent="Enregistrer le relevé";$("periode").value="";render();$("amsg").textContent="Relevé enregistré."};
-function vue(){const r=location.hash==="#reglages";$("reglages").hidden=!r;$("accueil").hidden=r;$("menu").textContent=r?"← Retour":"⚙ Réglages";$("titre").textContent=r?"Réglages":"Carnet de Relevés";scrollTo(0,0)}
-$("menu").onclick=()=>{location.hash=location.hash==="#reglages"?"":"reglages"};
+function vue(){const r=location.hash==="#reglages";$("reglages").hidden=!r;$("accueil").hidden=r;$("menu").hidden=!r;$("titre").textContent=r?"Réglages":"Carnet de Relevés";scrollTo(0,0)}
+$("menu").onclick=()=>{location.hash=""};
 addEventListener("hashchange",vue);
 function facture(){
  const fins=tri(L).slice(1).reverse(),s=$("periode"),choix=s.value;
@@ -143,7 +151,7 @@ render();vue();
 const CK="carnet-code";
 const code=()=>{try{return JSON.parse(lit(CK))}catch(e){return null}};
 async function empreinte(sel,p){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(sel+p));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
-function bloquer(v){$("verrou").hidden=!v;document.querySelector("main").hidden=v;if(v){$("pin").value="";$("vmsg").textContent=""}}
+function bloquer(v){if(v)deroule(false);$("verrou").hidden=!v;document.querySelector("main").hidden=v;if(v){$("pin").value="";$("vmsg").textContent=""}}
 let essais=0;
 async function ouvrir(){const p=$("pin").value,c=code();if(p.length<4||!c)return;
  if(await empreinte(c.sel,p)===c.h){essais=0;bloquer(false);return}
@@ -157,6 +165,17 @@ $("activer").onclick=async()=>{const a=$("code1").value,b=$("code2").value;
  try{const sel=String(crypto.getRandomValues(new Uint32Array(1))[0]);localStorage.setItem(CK,JSON.stringify({sel,h:await empreinte(sel,a)}));$("code1").value=$("code2").value="";$("cmsg").textContent="Code activé.";etat()}catch(e){$("cmsg").textContent="Impossible d'enregistrer le code."}};
 $("retirer").onclick=()=>{try{localStorage.removeItem(CK);$("cmsg").textContent="Code désactivé.";etat()}catch(e){$("cmsg").textContent="Impossible de désactiver le code."}};
 etat();
+function deroule(v){$("deroulant").hidden=!v;$("burger").setAttribute("aria-expanded",v);if(!v){$("notation").hidden=true;$("mnote").setAttribute("aria-expanded",false)}}
+$("burger").onclick=()=>deroule($("deroulant").hidden);
+document.addEventListener("click",e=>{if(!$("deroulant").contains(e.target)&&e.target!==$("burger"))deroule(false)},true);
+addEventListener("hashchange",()=>deroule(false));
+$("mreg").onclick=()=>{deroule(false);location.hash="reglages"};
+$("mverrou").onclick=()=>{deroule(false);if(code())bloquer(true);else{location.hash="reglages";$("cmsg").textContent="Créez d'abord un code à 4 chiffres, puis touchez à nouveau « Verrouiller » dans le menu."}};
+let note=Number(lit("carnet-note"))||0;
+function etoiles(){$("etoiles").replaceChildren(...[1,2,3,4,5].map(n=>{const b=el("button",n<=note?"★":"☆");b.type="button";b.setAttribute("aria-label",n+" sur 5");b.onclick=e=>{e.stopPropagation();note=n;try{localStorage.setItem("carnet-note",n)}catch(x){}etoiles()};return b}));
+ $("nmsg").textContent=note?"Votre note : "+note+" / 5. Merci !":"Touchez une étoile.";$("envoi").hidden=!note}
+$("mnote").onclick=()=>{const v=$("notation").hidden;$("notation").hidden=!v;$("mnote").setAttribute("aria-expanded",v);etoiles()};
+$("envoi").onclick=async()=>{const text="Mon avis sur Carnet de Relevés (version 1.0) : "+note+" / 5";try{if(navigator.share)await navigator.share({text});else{await navigator.clipboard.writeText(text);$("nmsg").textContent="Avis copié."}}catch(e){if(e.name!=="AbortError")$("nmsg").textContent="Envoi impossible."}};
 let passe=false;try{passe=sessionStorage.getItem("carnet-passe")==="1";sessionStorage.removeItem("carnet-passe")}catch(e){}
 if(code()&&!passe)bloquer(true);
 let parti=0;document.addEventListener("visibilitychange",()=>{if(document.hidden)parti=Date.now();else if(code()&&parti&&Date.now()-parti>30000)bloquer(true)});
