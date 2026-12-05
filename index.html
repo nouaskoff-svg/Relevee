@@ -24,7 +24,9 @@ td{white-space:normal}[hidden]{display:none!important}
 <section><h2>Historique</h2><div class="row" style="margin-bottom:10px"><button class="sec" id="csv">Exporter (CSV)</button><button class="sec" id="imp">Importer (CSV)</button><input type="file" id="fichier" accept=".csv,text/csv" hidden></div>
 <div class="scroll"><table><thead><tr><th>Date</th><th>Index</th><th>Écart (kWh)</th><th></th></tr></thead><tbody id="hist"></tbody></table></div><p class="note" id="vide"></p></section>
 <section><h2>Tarif</h2><div class="row">
-<label>Prix du kWh (Ar)<input id="prix" inputmode="decimal"></label>
+<label>Limite tranche 1 (kWh)<input id="seuil" inputmode="decimal"></label>
+<label>Prix tranche 1 (Ar/kWh)<input id="prix" inputmode="decimal"></label>
+<label>Prix tranche 2 (Ar/kWh)<input id="prix2" inputmode="decimal"></label>
 <label>Frais fixes (Ar)<input id="fixe" inputmode="decimal"></label>
 <label>Taxes (%)<input id="taxe" inputmode="decimal"></label></div>
 <p class="note" id="tmsg">Le tarif est enregistré automatiquement.</p></section>
@@ -73,15 +75,15 @@ function facture(){
  const fins=tri(L).slice(1).reverse(),s=$("periode"),choix=s.value;
  s.replaceChildren(...fins.map(r=>{const o=el("option",jour(avant(r).date)+" au "+jour(r.date));o.value=r.date;return o}));
  if(fins.some(r=>r.date===choix))s.value=choix;
- const r=fins.find(x=>x.date===s.value),v=k=>T[k]?lire(T[k]):0,prix=T.prix?lire(T.prix):null,fixe=v("fixe"),taxe=v("taxe");
- let m="";if(!r)m="Il faut au moins deux relevés pour établir une facture.";else if(prix==null)m="Saisissez le prix du kWh dans « Tarif ».";else if(fixe==null||taxe==null)m="Vérifiez les frais fixes et les taxes.";
+ const r=fins.find(x=>x.date===s.value),v=k=>T[k]?lire(T[k]):0,prix=T.prix?lire(T.prix):null,fixe=v("fixe"),taxe=v("taxe"),prix2=T.prix2?lire(T.prix2):null,seuil=T.seuil?lire(T.seuil):130;
+ let m="";if(!r)m="Il faut au moins deux relevés pour établir une facture.";else if(prix==null||prix2==null)m="Saisissez les prix des deux tranches dans « Tarif ».";else if(seuil==null)m="Vérifiez la limite de la tranche 1.";else if(fixe==null||taxe==null)m="Vérifiez les frais fixes et les taxes.";
  $("fmsg").textContent=m;$("partager").hidden=!!m;s.parentElement.hidden=!r;$("fact").replaceChildren();texte="";if(m)return;
- const c=ecart(r),rd=n=>Math.round(n*100)/100,energie=rd(c*prix),tx=rd((energie+fixe)*taxe/100),total=rd(energie+fixe+tx);
- const lignes=[["Ancien index",nf(avant(r).index)],["Nouvel index",nf(r.index)],["Consommation",nf(c)+" kWh"],["Énergie ("+nf(prix)+" Ar/kWh)",ar(energie)],["Frais fixes",ar(fixe)],["Taxes ("+nf(taxe)+" %)",ar(tx)],["Total à payer",ar(total)]];
+ const c=ecart(r),rd=n=>Math.round(n*100)/100,c1=rd(Math.min(c,seuil)),c2=rd(c-c1),e1=rd(c1*prix),e2=rd(c2*prix2),energie=rd(e1+e2),tx=rd((energie+fixe)*taxe/100),total=rd(energie+fixe+tx);
+ const lignes=[["Ancien index",nf(avant(r).index)],["Nouvel index",nf(r.index)],["Consommation",nf(c)+" kWh"],["Tranche 1 : "+nf(c1)+" kWh × "+nf(prix)+" Ar",ar(e1)],["Tranche 2 : "+nf(c2)+" kWh × "+nf(prix2)+" Ar",ar(e2)],["Frais fixes",ar(fixe)],["Taxes ("+nf(taxe)+" %)",ar(tx)],["Total à payer",ar(total)]];
  $("fact").replaceChildren(...lignes.map(a=>{const t=el("tr");a.forEach(x=>t.append(el("td",x)));return t}));
  $("fact").lastChild.style.fontWeight="700";
  texte="Facture d'électricité (estimation)\nPériode : "+s.selectedOptions[0].textContent+"\n"+lignes.map(a=>a.join(" : ")).join("\n")}
-for(const k of["prix","fixe","taxe"]){$(k).value=T[k]||"";$(k).oninput=()=>{T[k]=$(k).value.trim();try{localStorage.setItem(TK,JSON.stringify(T))}catch(e){$("tmsg").textContent="Tarif non enregistré."}facture()}}
+for(const k of["seuil","prix","prix2","fixe","taxe"]){$(k).value=T[k]??(k==="seuil"?"130":"");$(k).oninput=()=>{T[k]=$(k).value.trim();try{localStorage.setItem(TK,JSON.stringify(T))}catch(e){$("tmsg").textContent="Tarif non enregistré."}facture()}}
 $("periode").onchange=facture;
 $("partager").onclick=async()=>{try{if(navigator.share)await navigator.share({text:texte});else{await navigator.clipboard.writeText(texte);$("fmsg").textContent="Facture copiée."}}catch(e){if(e.name!=="AbortError")$("fmsg").textContent="Partage impossible."}};
 const d=new Date();$("date").value=[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
