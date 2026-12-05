@@ -26,6 +26,7 @@ main>.row button{flex:1}#reglages,#accueil{display:grid;gap:16px;grid-template-c
 #deroulant>button{display:block;width:100%;text-align:left;background:transparent;color:var(--fg);border:0;border-bottom:1px solid var(--line);border-radius:0;padding:13px 10px}
 #deroulant p{margin:0;padding:8px 10px;font-size:13px;color:var(--muted)}#notation{padding:8px 10px}#notation p{padding:4px 0}
 #etoiles{display:flex;justify-content:space-between}#etoiles button{background:transparent;border:0;color:var(--accent);font-size:28px;padding:4px 8px}
+#hist td{font-size:12px;padding-left:3px;padding-right:3px}#hist .del{padding:5px 8px}
 [hidden]{display:none!important}
 </style></head><body><div id="verrou" hidden><form id="fv" novalidate><h1>🔒 Carnet de Relevés</h1><label>Code à 4 chiffres<input id="pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></label><p class="msg" id="vmsg" role="status"></p></form></div>
 <main>
@@ -42,7 +43,7 @@ main>.row button{flex:1}#reglages,#accueil{display:grid;gap:16px;grid-template-c
 <div class="prix"><span>Prix à payer</span><output id="total"></output></div>
 <p class="note" id="info"></p><p class="msg" id="amsg" role="status"></p>
 <button id="ok">Enregistrer le relevé</button></form></section><section><h2>Historique</h2><div class="row" style="margin-bottom:10px"><button class="sec" id="csv">Exporter (CSV)</button><button class="sec" id="imp">Importer (CSV)</button><input type="file" id="fichier" accept=".csv,text/csv" hidden></div>
-<div class="scroll"><table><thead><tr><th>Date</th><th>Index</th><th>Conso (kWh)</th><th></th></tr></thead><tbody id="hist"></tbody></table></div><p class="note" id="vide"></p><p class="msg" id="err" role="status"></p></section></div>
+<div class="scroll"><table><thead><tr><th>Date</th><th>Index</th><th>kWh</th><th>Prix</th><th></th></tr></thead><tbody id="hist"></tbody></table></div><p class="note" id="vide"></p><p class="msg" id="err" role="status"></p></section></div>
 <div id="reglages" hidden><section><h2>Verrouillage</h2><div class="row"><label>Nouveau code (4 chiffres)<input id="code1" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></label><label>Confirmer le code<input id="code2" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></label></div>
 <div class="row" style="margin-top:10px"><button type="button" id="activer">Enregistrer le code</button><button type="button" class="del" id="retirer">Désactiver le code</button></div><p class="note" id="cmsg" role="status"></p></section>
 <section><h2>Compteur</h2><label>Nom du compteur sélectionné<input id="nom" maxlength="30" autocomplete="off"></label></section>
@@ -70,8 +71,8 @@ const tri=a=>[...a].sort((x,y)=>x.date.localeCompare(y.date));
 const avant=r=>tri(L.filter(x=>x.date<r.date)).pop();
 const ecart=r=>{const p=avant(r);return p?Math.round((r.index-p.index)*100)/100:null};
 function render(){
- $("hist").replaceChildren(...tri(L).reverse().map(r=>{const e=ecart(r),l=el("tr");[jour(r.date),nf(r.index),e==null?"départ":nf(e)].forEach(x=>l.append(el("td",x)));
-  const b=el("button","Supprimer");b.className="del";const c=el("td");c.append(b);l.append(c);
+ $("hist").replaceChildren(...tri(L).reverse().map(r=>{const e=ecart(r),l=el("tr");const f=e==null?null:calc(e);[jour(r.date),nf(r.index),e==null?"départ":nf(e),f?ar(f.total):"—"].forEach(x=>l.append(el("td",x)));
+  const b=el("button","✕");b.className="del";b.setAttribute("aria-label","Supprimer le relevé du "+jour(r.date));const c=el("td");c.append(b);l.append(c);
   b.onclick=()=>{if(b.dataset.ok){L=L.filter(x=>x!==r);save();render()}else{b.dataset.ok=1;b.textContent="Confirmer ?"}};return l}));
  $("vide").textContent=L.length?"":"Aucun relevé. Saisissez la date et l'index, puis touchez Enregistrer.";
  $("csv").hidden=!L.length;
@@ -139,7 +140,7 @@ function facture(){
  $("fact").replaceChildren(...lignes.map(a=>{const t=el("tr");a.forEach(x=>t.append(el("td",x)));return t}));
  $("fact").lastChild.style.fontWeight="700";
  texte="Facture d'électricité (estimation) - "+nomDe(N)+"\nPériode : "+s.selectedOptions[0].textContent+"\n"+lignes.map(a=>a.join(" : ")).join("\n")}
-for(const k of["seuil","prix","prix2","fixe","taxe"]){$(k).value=T[k]??(k==="seuil"?"130":"");$(k).oninput=()=>{T[k]=$(k).value.trim();try{localStorage.setItem(TK,JSON.stringify(T))}catch(e){$("tmsg").textContent="Tarif non enregistré."}facture();accueil()}}
+for(const k of["seuil","prix","prix2","fixe","taxe"]){$(k).value=T[k]??(k==="seuil"?"130":"");$(k).oninput=()=>{T[k]=$(k).value.trim();try{localStorage.setItem(TK,JSON.stringify(T))}catch(e){$("tmsg").textContent="Tarif non enregistré."}render()}}
 $("periode").onchange=facture;
 $("partager").onclick=async()=>{try{if(navigator.share)await navigator.share({text:texte});else{await navigator.clipboard.writeText(texte);$("fmsg").textContent="Facture copiée."}}catch(e){if(e.name!=="AbortError")$("fmsg").textContent="Partage impossible."}};
 function noms(){for(const n of[1,2]){const b=$("c"+n);b.textContent=nomDe(n);b.className=n===N?"":"sec";b.setAttribute("aria-pressed",n===N)}}
