@@ -1,0 +1,93 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Carnet de Relevés</title><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#0b6e8a">
+<link rel="apple-touch-icon" href="icon-192.png"><meta name="apple-mobile-web-app-title" content="Relevés"><style>
+:root{color-scheme:light dark;--bg:#eef2f5;--card:#fff;--fg:#14212e;--muted:#566779;--line:#d3dde5;--accent:#0b6e8a;--on:#fff;--bad:#b3261e}
+@media (prefers-color-scheme:dark){:root{--bg:#0d151d;--card:#15212d;--fg:#e6edf3;--muted:#98aabb;--line:#2a3b4c;--accent:#4fc0dc;--on:#06161d;--bad:#ff8a80}}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:calc(20px + env(safe-area-inset-top)) 16px calc(40px + env(safe-area-inset-bottom));display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+h1{font-size:26px;margin:0}h2{font-size:17px;margin:0 0 12px}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+label{display:grid;gap:4px;font-size:13px;color:var(--muted);flex:1 1 130px;min-width:0}
+select,input{font:16px system-ui;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:9px;width:100%;box-sizing:border-box}
+button{font:600 14px system-ui;background:var(--accent);color:var(--on);border:1px solid var(--accent);border-radius:6px;padding:10px 14px;cursor:pointer}
+button.sec{background:transparent;color:var(--accent)}button.del{background:transparent;color:var(--bad);border-color:var(--line);padding:5px 8px;font-size:12px}
+.msg{color:var(--bad);margin:8px 0 0;min-height:1em}.note{color:var(--muted);font-size:13px;margin:8px 0 0}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+td,th{padding:8px 4px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-size:13px}td:first-child,th:first-child{text-align:left}th{color:var(--muted)}
+td{white-space:normal}[hidden]{display:none!important}
+</style></head><body><main>
+<header><h1>Carnet de Relevés</h1><p class="note">Relevés enregistrés sur ce téléphone.</p></header>
+<section><h2>Nouveau relevé</h2><form id="fr" class="row" novalidate>
+<label>Date<input type="date" id="date"></label><label>Index (kWh)<input id="index" inputmode="decimal" autocomplete="off"></label><button>Enregistrer</button></form>
+<p class="msg" id="err" role="status"></p></section>
+<section><h2>Historique</h2><div class="row" style="margin-bottom:10px"><button class="sec" id="csv">Exporter (CSV)</button><button class="sec" id="imp">Importer (CSV)</button><input type="file" id="fichier" accept=".csv,text/csv" hidden></div>
+<div class="scroll"><table><thead><tr><th>Date</th><th>Index</th><th>Écart (kWh)</th><th></th></tr></thead><tbody id="hist"></tbody></table></div><p class="note" id="vide"></p></section>
+<section><h2>Tarif</h2><div class="row">
+<label>Limite tranche 1 (kWh)<input id="seuil" inputmode="decimal"></label>
+<label>Prix tranche 1 (Ar/kWh)<input id="prix" inputmode="decimal"></label>
+<label>Prix tranche 2 (Ar/kWh)<input id="prix2" inputmode="decimal"></label>
+<label>Frais fixes (Ar)<input id="fixe" inputmode="decimal"></label>
+<label>Taxes (%)<input id="taxe" inputmode="decimal"></label></div>
+<p class="note" id="tmsg">Le tarif est enregistré automatiquement.</p></section>
+<section><h2>Facture</h2><div class="row"><label>Relevé de fin de période<select id="periode"></select></label></div>
+<div class="scroll"><table><tbody id="fact"></tbody></table></div><p class="note" id="fmsg"></p>
+<div class="row" style="margin-top:10px"><button class="sec" id="partager">Partager la facture</button></div></section>
+</main><script>
+const $=id=>document.getElementById(id),KEY="carnet-releves";
+let L=[];try{L=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){}
+const nf=n=>n.toLocaleString("fr-FR",{maximumFractionDigits:2}),jour=d=>d.split("-").reverse().join("/");
+const el=(t,x)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;return e};
+const tri=a=>[...a].sort((x,y)=>x.date.localeCompare(y.date));
+const avant=r=>tri(L.filter(x=>x.date<r.date)).pop();
+const ecart=r=>{const p=avant(r);return p?Math.round((r.index-p.index)*100)/100:null};
+function render(){
+ $("hist").replaceChildren(...tri(L).reverse().map(r=>{const e=ecart(r),l=el("tr");[jour(r.date),nf(r.index),e==null?"départ":nf(e)].forEach(x=>l.append(el("td",x)));
+  const b=el("button","Supprimer");b.className="del";const c=el("td");c.append(b);l.append(c);
+  b.onclick=()=>{if(b.dataset.ok){L=L.filter(x=>x!==r);save();render()}else{b.dataset.ok=1;b.textContent="Confirmer ?"}};return l}));
+ $("vide").textContent=L.length?"":"Aucun relevé. Saisissez la date et l'index, puis touchez Enregistrer.";
+ $("csv").hidden=!L.length;
+ facture();
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(L));return true}catch(e){$("err").textContent="Enregistrement impossible sur ce téléphone.";return false}}
+function verifier(date,index){
+ if(L.some(r=>r.date===date))return "Il y a déjà un relevé à cette date. Supprimez-le pour le corriger.";
+ const av=avant({date}),ap=tri(L.filter(r=>r.date>date))[0];
+ if(av&&index<av.index)return "L'index doit être au moins "+nf(av.index)+".";
+ if(ap&&index>ap.index)return "L'index doit être au plus "+nf(ap.index)+".";
+ return ""}
+const lire=s=>{s=s.replace(/\s/g,"").replace(",",".");return s&&Number(s)>=0&&isFinite(s)?Number(s):null};
+$("fr").onsubmit=e=>{e.preventDefault();const date=$("date").value,index=lire($("index").value);
+ const m=!date?"Choisissez la date.":index==null?"Saisissez un index valide.":verifier(date,index);
+ $("err").textContent=m;if(m)return;L.push({date,index});if(save())$("index").value="";render()};
+$("csv").onclick=()=>{const t=["Date;Index;Ecart kWh",...tri(L).map(r=>[jour(r.date),String(r.index).replace(".",","),String(ecart(r)??"").replace(".",",")].join(";"))].join("\r\n");
+ const a=el("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+t],{type:"text/csv"}));a.download="releves.csv";document.body.append(a);a.click();a.remove()};
+$("imp").onclick=()=>$("fichier").click();
+$("fichier").onchange=async e=>{const f=e.target.files[0];if(!f)return;let n=0,k=0;
+ for(const ligne of (await f.text()).split(/\r?\n/)){const[d,i]=ligne.split(";"),m=/^(\d\d)\/(\d\d)\/(\d{4})$/.exec((d||"").trim());if(!m)continue;
+  const date=m[3]+"-"+m[2]+"-"+m[1],index=lire(i||"");if(index!=null&&!verifier(date,index)){L.push({date,index});n++}else k++}
+ save();render();$("err").textContent=n+" relevé(s) importé(s), "+k+" ignoré(s).";e.target.value=""};
+
+const TK="carnet-tarif";let T={};try{T=JSON.parse(localStorage.getItem(TK))||{}}catch(e){}
+const ar=n=>n.toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2})+" Ar";
+let texte="";
+function facture(){
+ const fins=tri(L).slice(1).reverse(),s=$("periode"),choix=s.value;
+ s.replaceChildren(...fins.map(r=>{const o=el("option",jour(avant(r).date)+" au "+jour(r.date));o.value=r.date;return o}));
+ if(fins.some(r=>r.date===choix))s.value=choix;
+ const r=fins.find(x=>x.date===s.value),v=k=>T[k]?lire(T[k]):0,prix=T.prix?lire(T.prix):null,fixe=v("fixe"),taxe=v("taxe"),prix2=T.prix2?lire(T.prix2):null,seuil=T.seuil?lire(T.seuil):130;
+ let m="";if(!r)m="Il faut au moins deux relevés pour établir une facture.";else if(prix==null||prix2==null)m="Saisissez les prix des deux tranches dans « Tarif ».";else if(seuil==null)m="Vérifiez la limite de la tranche 1.";else if(fixe==null||taxe==null)m="Vérifiez les frais fixes et les taxes.";
+ $("fmsg").textContent=m;$("partager").hidden=!!m;s.parentElement.hidden=!r;$("fact").replaceChildren();texte="";if(m)return;
+ const c=ecart(r),rd=n=>Math.round(n*100)/100,c1=rd(Math.min(c,seuil)),c2=rd(c-c1),e1=rd(c1*prix),e2=rd(c2*prix2),energie=rd(e1+e2),tx=rd((energie+fixe)*taxe/100),total=rd(energie+fixe+tx);
+ const lignes=[["Ancien index",nf(avant(r).index)],["Nouvel index",nf(r.index)],["Consommation",nf(c)+" kWh"],["Tranche 1 : "+nf(c1)+" kWh × "+nf(prix)+" Ar",ar(e1)],["Tranche 2 : "+nf(c2)+" kWh × "+nf(prix2)+" Ar",ar(e2)],["Frais fixes",ar(fixe)],["Taxes ("+nf(taxe)+" %)",ar(tx)],["Total à payer",ar(total)]];
+ $("fact").replaceChildren(...lignes.map(a=>{const t=el("tr");a.forEach(x=>t.append(el("td",x)));return t}));
+ $("fact").lastChild.style.fontWeight="700";
+ texte="Facture d'électricité (estimation)\nPériode : "+s.selectedOptions[0].textContent+"\n"+lignes.map(a=>a.join(" : ")).join("\n")}
+for(const k of["seuil","prix","prix2","fixe","taxe"]){$(k).value=T[k]??(k==="seuil"?"130":"");$(k).oninput=()=>{T[k]=$(k).value.trim();try{localStorage.setItem(TK,JSON.stringify(T))}catch(e){$("tmsg").textContent="Tarif non enregistré."}facture()}}
+$("periode").onchange=facture;
+$("partager").onclick=async()=>{try{if(navigator.share)await navigator.share({text:texte});else{await navigator.clipboard.writeText(texte);$("fmsg").textContent="Facture copiée."}}catch(e){if(e.name!=="AbortError")$("fmsg").textContent="Partage impossible."}};
+const d=new Date();$("date").value=[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
+render();
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
+</script></body></html>
